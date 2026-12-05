@@ -1,14 +1,19 @@
 import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 const app = express();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, '../public')));
 
 async function sendWhatsAppMessage(phone, message) {
   const cleanPhone = String(phone || '').replace(/[^0-9]/g, '').replace(/^0/, '62');
   if (!cleanPhone) return { ok: false, error: 'Nomor WA kosong' };
 
-  // Opsi 1: Fonnte
   if (process.env.FONNTE_TOKEN) {
     const res = await fetch('https://api.fonnte.com/send', {
       method: 'POST',
@@ -21,7 +26,6 @@ async function sendWhatsAppMessage(phone, message) {
     return { ok: res.ok, provider: 'fonnte' };
   }
 
-  // Opsi 2: Wablas
   if (process.env.WABLAS_TOKEN && process.env.WABLAS_DOMAIN) {
     const domain = process.env.WABLAS_DOMAIN.replace(/\/$/, '');
     const res = await fetch(`${domain}/api/send-message`, {
@@ -38,7 +42,6 @@ async function sendWhatsAppMessage(phone, message) {
   return { ok: false, error: 'Token WA Gateway belum diatur di Vercel' };
 }
 
-// Endpoint manual untuk tes kirim WA pengingat dari panel pengelola
 app.post('/api/wa/remind', async (req, res) => {
   const { phone, studentName, nim, itemTitle, itemType, dueDate } = req.body || {};
   const msg = `Halo ${studentName} (NPM ${nim}), pengingat H-1 dari *DIGITAL EQUIPMENT BORROWING — Laboratorium Tata Busana*: peminjaman ${itemType} "${itemTitle}" akan berakhir besok (${dueDate}). Mohon dikembalikan ke laboratorium tepat waktu ya.`;
@@ -46,7 +49,6 @@ app.post('/api/wa/remind', async (req, res) => {
   return res.status(result.ok ? 200 : 400).json(result);
 });
 
-// Cron Otomatis H-1 (Berjalan setiap hari pukul 08.00 WIB / 01.00 UTC)
 app.get('/api/cron/reminder-h1', async (req, res) => {
   try {
     const dbUrl = process.env.FIREBASE_DATABASE_URL;
@@ -89,6 +91,10 @@ app.get('/api/cron/reminder-h1', async (req, res) => {
   } catch (err) {
     return res.status(500).json({ error: 'Cron reminder error' });
   }
+});
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, '../public/index.html'));
 });
 
 const PORT = process.env.PORT || 3000;
