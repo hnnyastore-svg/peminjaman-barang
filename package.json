@@ -2,6 +2,7 @@
   "name": "digital-equipment-borrowing-busana",
   "version": "1.0.0",
   "type": "module",
+  "main": "api/index.js",
   "scripts": {
     "dev": "node api/index.js"
   },
