@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIPINJAM — Sistem Peminjaman Buku &amp; Alat Kampus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Poppins', 'sans-serif'],
+            display: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#fafafa',
+            surface: '#ffffff',
+            ink: '#111827',
+            muted: '#4b5563',
+            borderline: '#e5e7eb',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #fafafa;
+      color: #111827;
+    }
+    h1, h2, h3, h4, .headline {
+      font-family: 'Inter', sans-serif;
+      letter-spacing: -0.025em;
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== HALAMAN 1: PILIH LOGIN (MAHASISWA / PENGELOLA) ==================== -->
+  <div id="loginScreen" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-md bg-surface border border-borderline rounded-2xl p-6 sm:p-8 shadow-sm">
+      <div class="mb-6">
+        <span class="inline-block text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded bg-canvas border border-borderline text-ink mb-3">
+          Portal Peminjaman Terpadu
+        </span>
+        <h1 class="text-2xl font-bold text-ink">SIPINJAM Kampus</h1>
+        <p class="text-xs sm:text-sm text-muted mt-1">Pencatatan peminjaman buku &amp; alat dengan pengingat WhatsApp otomatis H-1.</p>
+      </div>
+
+      <!-- Pilihan Role Login -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-canvas border border-borderline mb-6">
+        <button id="roleTabMahasiswa" type="button" onclick="selectLoginRole('mahasiswa')" class="py-2.5 px-3 rounded-lg text-xs font-semibold bg-ink text-white transition">
+          Login Mahasiswa
+        </button>
+        <button id="roleTabPengelola" type="button" onclick="selectLoginRole('pengelola')" class="py-2.5 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink transition">
+          Login Pengelola
+        </button>
+      </div>
+
+      <!-- Form Login Mahasiswa (Cuma NIM/NPM) -->
+      <form id="formLoginMahasiswa" onsubmit="handleMahasiswaLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-ink mb-1.5">NIM / NPM Mahasiswa</label>
+          <input id="inputNimMahasiswa" type="text" required placeholder="Contoh: 240301001" class="w-full px-3.5 py-2.5 text-sm border border-borderline rounded-xl bg-canvas focus:bg-surface focus:outline-none focus:border-ink" />
+          <p class="text-[11px] text-muted mt-1.5">Gunakan NIM/NPM yang telah didaftarkan oleh pengelola.</p>
+        </div>
+
+        <div id="loginMhsError" class="hidden text-xs p-3 rounded-xl border border-red-200 bg-red-50 text-red-700"></div>
+
+        <button type="submit" class="w-full bg-ink text-white text-sm font-medium py-2.5 rounded-xl hover:opacity-95 transition">
+          Masuk sebagai Mahasiswa
+        </button>
+
+        <div class="pt-3 border-t border-borderline text-[11px] text-muted">
+          <strong class="text-ink">NIM Demo Siap Pakai:</strong> <code>240301001</code> atau <code>240301002</code>
+        </div>
+      </form>
+
+      <!-- Form Login Pengelola (NIM/NIP Pengelola) -->
+      <form id="formLoginPengelola" onsubmit="handlePengelolaLogin(event)" class="hidden space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-ink mb-1.5">NIM / ID Pengelola</label>
+          <input id="inputNimPengelola" type="text" required placeholder="Masukkan NIM/ID Pengelola" class="w-full px-3.5 py-2.5 text-sm border border-borderline rounded-xl bg-canvas focus:bg-surface focus:outline-none focus:border-ink" />
+          <p class="text-[11px] text-muted mt-1.5">Akses pengelola untuk menambah/menghapus buku, alat, daftar NIM mahasiswa, dan konfirmasi pengembalian.</p>
+        </div>
+
+        <div id="loginAdminError" class="hidden text-xs p-3 rounded-xl border border-red-200 bg-red-50 text-red-700"></div>
+
+        <button type="submit" class="w-full bg-ink text-white text-sm font-medium py-2.5 rounded-xl hover:opacity-95 transition">
+          Masuk sebagai Pengelola
+        </button>
+
+        <div class="pt-3 border-t border-borderline text-[11px] text-muted">
+          <strong class="text-ink">ID Pengelola Default:</strong> <code>ADMIN01</code> atau <code>19900101</code>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== HALAMAN 2: DASHBOARD MAHASISWA ==================== -->
+  <div id="studentApp" class="hidden flex-1 flex flex-col">
+    <!-- Drawer Menu Garis Tiga Mahasiswa -->
+    <div id="mhsDrawerOverlay" onclick="toggleMhsDrawer(false)" class="fixed inset-0 bg-black/30 z-40 hidden"></div>
+    <aside id="mhsDrawer" class="fixed top-0 left-0 h-full w-72 bg-surface border-r border-borderline z-50 transform -translate-x-full transition-transform duration-200 flex flex-col justify-between p-6">
+      <div>
+        <div class="flex items-center justify-between pb-4 border-b border-borderline">
+          <div>
+            <div class="headline font-bold text-base text-ink">SIPINJAM Kampus</div>
+            <div id="drawerMhsInfo" class="text-[11px] text-muted mt-0.5">Mahasiswa</div>
+          </div>
+          <button onclick="toggleMhsDrawer(false)" class="p-1.5 rounded-lg border border-borderline text-muted hover:text-ink text-xs">Tutup</button>
+        </div>
+
+        <nav class="mt-5 flex flex-col gap-1.5 text-sm">
+          <button onclick="switchStudentTab('buku'); toggleMhsDrawer(false);" class="mhs-nav-btn text-left px-3 py-2.5 rounded-lg font-medium text-ink hover:bg-canvas" data-tab="buku">
+            1. Peminjaman Buku
+          </button>
+          <button onclick="switchStudentTab('barang'); toggleMhsDrawer(false);" class="mhs-nav-btn text-left px-3 py-2.5 rounded-lg font-medium text-ink hover:bg-canvas" data-tab="barang">
+            2. Peminjaman Barang / Alat
+          </button>
+          <button onclick="switchStudentTab('profil'); toggleMhsDrawer(false);" class="mhs-nav-btn text-left px-3 py-2.5 rounded-lg font-medium text-ink hover:bg-canvas" data-tab="profil">
+            3. Informasi Profil &amp; Pengembalian
+          </button>
+          <button onclick="switchStudentTab('help'); toggleMhsDrawer(false);" class="mhs-nav-btn text-left px-3 py-2.5 rounded-lg font-medium text-ink hover:bg-canvas" data-tab="help">
+            4. Help &amp; Comment
+          </button>
+        </nav>
+      </div>
+
+      <button onclick="logout()" class="w-full py-2.5 px-4 rounded-xl border border-borderline text-xs font-medium text-ink hover:bg-canvas">
+        Keluar (Logout)
+      </button>
+    </aside>
+
+    <!-- Header Mahasiswa -->
+    <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-borderline">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleMhsDrawer(true)" aria-label="Menu" class="p-2 rounded-lg border border-borderline bg-surface hover:bg-canvas text-ink">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <div>
+            <div class="headline font-bold text-base text-ink leading-tight">SIPINJAM</div>
+            <div id="headerMhsLabel" class="text-[11px] text-muted">Mahasiswa</div>
+          </div>
+        </div>
+
+        <button onclick="logout()" class="text-xs font-medium px-3.5 py-2 rounded-lg border border-borderline bg-surface hover:bg-canvas text-ink">
+          Keluar
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 flex-1">
+      <!-- Tab 1: Peminjaman Buku -->
+      <section id="tabMhs-buku" class="space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-bold text-ink">Peminjaman Buku</h2>
+            <p class="text-xs sm:text-sm text-muted mt-1">Klik gambar atau nama buku yang tersedia untuk menentukan lama pinjam dan nomor WhatsApp pengingat H-1.</p>
+          </div>
+          <span id="bookSummaryBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-surface border border-borderline text-ink self-start">
+            Memuat katalog...
+          </span>
+        </div>
+
+        <div id="booksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"></div>
+      </section>
+
+      <!-- Tab 2: Peminjaman Barang / Alat -->
+      <section id="tabMhs-barang" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h2 class="text-2xl font-bold text-ink">Peminjaman Barang &amp; Alat</h2>
+            <p class="text-xs sm:text-sm text-muted mt-1">Klik gambar atau nama barang yang tersedia untuk mengisi lama peminjaman dan nomor WhatsApp pengingat H-1.</p>
+          </div>
+          <span id="gearSummaryBadge" class="text-xs font-medium px-3 py-1 rounded-full bg-surface border border-borderline text-ink self-start">
+            Memuat katalog...
+          </span>
+        </div>
+
+        <div id="gearsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- Tab 3: Informasi Profil & Pengembalian -->
+      <section id="tabMhs-profil" class="hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold text-ink">Informasi Profil Mahasiswa</h2>
+          <p class="text-xs sm:text-sm text-muted mt-1">Data akun peminjam serta daftar buku/barang yang sedang dipinjam.</p>
+        </div>
+
+        <div class="bg-surface border border-borderline rounded-2xl p-6">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">
+            <div class="p-4 rounded-xl bg-canvas border border-borderline">
+              <div class="text-muted text-xs mb-1">Nama Mahasiswa</div>
+              <div id="profName" class="headline font-bold text-ink text-base">-</div>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-borderline">
+              <div class="text-muted text-xs mb-1">NIM / NPM</div>
+              <div id="profNim" class="headline font-bold text-ink text-base">-</div>
+            </div>
+            <div class="p-4 rounded-xl bg-canvas border border-borderline">
+              <div class="text-muted text-xs mb-1">Nomor WhatsApp Terdaftar (H-1)</div>
+              <div id="profWa" class="headline font-bold text-ink text-base">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-lg font-bold text-ink">Buku &amp; Barang yang Dipinjam</h3>
+          <div id="studentLoansList" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Help & Comment -->
+      <section id="tabMhs-help" class="hidden space-y-6">
+        <div>
+          <h2 class="text-2xl font-bold text-ink">Help &amp; Comment</h2>
+          <p class="text-xs sm:text-sm text-muted mt-1">Kirim kendala peminjaman, permintaan buku/alat baru, atau komentar untuk pengelola.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <form onsubmit="submitHelpComment(event)" class="lg:col-span-5 bg-surface border border-borderline rounded-2xl p-5 space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-ink mb-1">Kategori Pesan</label>
+              <select id="helpCategory" class="w-full px-3 py-2 text-xs sm:text-sm border border-borderline rounded-xl bg-canvas focus:bg-surface focus:outline-none focus:border-ink">
+                <option value="Bantuan / Kendala">Bantuan / Kendala Peminjaman</option>
+                <option value="Usulan Buku / Alat">Usulan Tambah Buku / Alat</option>
+                <option value="Komentar & Masukan">Komentar &amp; Masukan</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-ink mb-1">Isi Pesan / Komentar</label>
+              <textarea id="helpMessage" rows="4" required placeholder="Tuliskan pertanyaan atau komentar Anda di sini..." class="w-full px-3 py-2 text-xs sm:text-sm border border-borderline rounded-xl bg-canvas focus:bg-surface focus:outline-none focus:border-ink"></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-ink text-white text-xs sm:text-sm font-medium py-2.5 rounded-xl">
+              Kirim ke Pengelola
+            </button>
+          </form>
+
+          <div class="lg:col-span-7 space-y-3">
+            <h3 class="text-sm font-bold text-ink">Riwayat Help &amp; Comment Anda</h3>
+            <div id="studentHelpList" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== HALAMAN 3: DASHBOARD PENGELOLA ==================== -->
+  <div id="adminApp" class="hidden flex-1 flex flex-col">
+    <header class="sticky top-0 z-30 bg-surface/95 backdrop-blur border-b border-borderline">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="headline font-bold text-base sm:text-lg text-ink">Panel Pengelola SIPINJAM</div>
+          <div id="adminHeaderInfo" class="text-[11px] text-muted">Kelola Inventaris, Mahasiswa, Konfirmasi Pengembalian &amp; Pengingat WA H-1</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="triggerManualH1Check()" class="text-xs font-medium px-3.5 py-2 rounded-lg border border-ink bg-surface hover:bg-canvas text-ink">
+            Jalankan Cek Pengingat H-1
+          </button>
+          <button onclick="logout()" class="text-xs font-medium px-3.5 py-2 rounded-lg bg-ink text-white">
+            Keluar
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 space-y-6">
+      <!-- Navigasi Sub-Menu Pengelola -->
+      <div class="flex flex-wrap gap-2 border-b border-borderline pb-4">
+        <button onclick="switchAdminTab('konfirmasi')" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-ink text-white" data-tab="konfirmasi">
+          1. Konfirmasi Pengembalian &amp; Peminjaman
+        </button>
+        <button onclick="switchAdminTab('inventaris')" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-borderline text-muted" data-tab="inventaris">
+          2. Kelola Buku &amp; Barang
+        </button>
+        <button onclick="switchAdminTab('mahasiswa')" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-borderline text-muted" data-tab="mahasiswa">
+          3. Kelola Daftar Mahasiswa (Login NIM)
+        </button>
+        <button onclick="switchAdminTab('pesan')" class="adm-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-borderline text-muted" data-tab="pesan">
+          4. Help &amp; Comment Masuk
+        </button>
+      </div>
+
+      <div id="adminBannerAlert" class="hidden p-3.5 rounded-xl border border-borderline bg-surface text-xs text-ink"></div>
+
+      <!-- Tab Pengelola 1: Konfirmasi Pengembalian & Peminjaman -->
+      <section id="tabAdm-konfirmasi" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold text-ink">Daftar Peminjaman &amp; Permintaan Konfirmasi Pengembalian</h2>
+        </div>
+        <div id="adminLoansList" class="space-y-3"></div>
+      </section>
+
+      <!-- Tab Pengelola 2: Kelola Buku & Barang -->
+      <section id="tabAdm-inventaris" class="hidden space-y-6">
+        <div class="bg-surface border border-borderline rounded-2xl p-5">
+          <h2 class="text-base font-bold text-ink mb-4">Tambah Buku / Barang Baru ke Katalog</h2>
+          <form onsubmit="adminAddItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            <div>
+              <label class="block font-semibold text-ink mb-1">Jenis Item</label>
+              <select id="newItemType" class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas">
+                <option value="book">Buku</option>
+                <option value="gear">Barang / Alat</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-ink mb-1">Judul Buku / Nama Alat</label>
+              <input id="newItemName" type="text" required placeholder="Misal: Laskar Pelangi / Proyektor" class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas" />
+            </div>
+            <div>
+              <label class="block font-semibold text-ink mb-1">Penulis / Keterangan</label>
+              <input id="newItemMeta" type="text" required placeholder="Misal: Andrea Hirata / Epson" class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas" />
+            </div>
+            <div>
+              <label class="block font-semibold text-ink mb-1">Jumlah Stok Tersedia</label>
+              <input id="newItemStock" type="number" min="0" value="3" required class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas" />
+            </div>
+            <div>
+              <label class="block font-semibold text-ink mb-1">URL Gambar (Opsional)</label>
+              <input id="newItemImg" type="url" placeholder="https://..." class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-5 flex justify-end">
+              <button type="submit" class="bg-ink text-white font-medium px-5 py-2.5 rounded-xl">
+                + Simpan ke Katalog
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-base font-bold text-ink">Daftar Inventaris Aktif (Atur Stok / Hapus)</h3>
+          <div id="adminInventoryList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </section>
+
+      <!-- Tab Pengelola 3: Kelola Daftar Mahasiswa (Login NIM) -->
+      <section id="tabAdm-mahasiswa" class="hidden space-y-6">
+        <div class="bg-surface border border-borderline rounded-2xl p-5">
+          <h2 class="text-base font-bold text-ink mb-1">Tambah Daftar Mahasiswa yang Diizinkan Login</h2>
+          <p class="text-xs text-muted mb-4">Hanya NIM/NPM yang terdaftar di bawah ini yang dapat masuk pada menu Login Mahasiswa.</p>
+          <form onsubmit="adminAddStudent(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label class="block font-semibold text-ink mb-1">NIM / NPM</label>
+              <input id="newStdNim" type="text" required placeholder="Contoh: 240301005" class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas" />
+            </div>
+            <div>
+              <label class="block font-semibold text-ink mb-1">Nama Lengkap Mahasiswa</label>
+              <input id="newStdName" type="text" required placeholder="Nama Mahasiswa" class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas" />
+            </div>
+            <div>
+              <label class="block font-semibold text-ink mb-1">No. WhatsApp Default</label>
+              <input id="newStdWa" type="tel" required placeholder="0858xxxxxxx" class="w-full px-3 py-2 border border-borderline rounded-xl bg-canvas" />
+            </div>
+            <div class="flex items-end">
+              <button type="submit" class="w-full bg-ink text-white font-medium py-2 px-4 rounded-xl">
+                + Tambah Mahasiswa
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="bg-surface border border-borderline rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-canvas border-b border-borderline text-ink">
+                  <th class="p-3.5 font-bold">NIM / NPM</th>
+                  <th class="p-3.5 font-bold">Nama Mahasiswa</th>
+                  <th class="p-3.5 font-bold">Nomor WhatsApp</th>
+                  <th class="p-3.5 font-bold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="adminStudentsTable" class="divide-y divide-borderline text-muted"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab Pengelola 4: Help & Comment Masuk -->
+      <section id="tabAdm-pesan" class="hidden space-y-4">
+        <h2 class="text-lg font-bold text-ink">Help &amp; Comment dari Mahasiswa</h2>
+        <div id="adminHelpList" class="space-y-3"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL FORM PEMINJAMAN (KLIK GAMBAR / NAMA ITEM) ==================== -->
+  <div id="borrowModal" class="fixed inset-0 bg-black/45 z-50 hidden items-center justify-center p-4">
+    <div class="bg-surface border border-borderline rounded-2xl max-w-md w-full p-6 space-y-4 shadow-lg">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-borderline">
+        <div>
+          <span id="modalItemBadge" class="text-[11px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-canvas border border-borderline text-ink">Peminjaman Buku</span>
+          <h3 id="modalItemTitle" class="text-lg font-bold text-ink mt-1.5">Judul Item</h3>
+          <p id="modalItemMeta" class="text-xs text-muted mt-0.5">Keterangan &bull; Tersedia: 0</p>
+        </div>
+        <button onclick="closeBorrowModal()" class="p-1.5 rounded-lg border border-borderline text-muted hover:text-ink text-xs">Tutup</button>
+      </div>
+
+      <form onsubmit="submitBorrowForm(event)" class="space-y-4 text-xs sm:text-sm">
+        <div class="grid grid-cols-2 gap-3 bg-canvas border border-borderline rounded-xl p-3 text-xs">
+          <div>
+            <span class="text-muted block">Peminjam</span>
+            <strong id="modalBorrowerName" class="text-ink">-</strong>
+          </div>
+          <div>
+            <span class="text-muted block">NIM / NPM</span>
+            <strong id="modalBorrowerNim" class="text-ink">-</strong>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-ink mb-1.5">Mau Pinjam Berapa Hari?</label>
+          <select id="borrowDays" onchange="updateDuePreview()" class="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-borderline rounded-xl bg-canvas focus:bg-surface focus:outline-none focus:border-ink">
+            <option value="1">1 Hari</option>
+            <option value="2">2 Hari</option>
+            <option value="3" selected>3 Hari</option>
+            <option value="5">5 Hari</option>
+            <option value="7">7 Hari (1 Minggu)</option>
+            <option value="14">14 Hari (2 Minggu)</option>
+          </select>
+          <p id="duePreviewText" class="text-[11px] text-muted mt-1.5">Jatuh tempo kembali: -</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-ink mb-1.5">Nomor WhatsApp Aktif (Untuk Pengingat Otomatis H-1)</label>
+          <input id="borrowWaInput" type="tel" required placeholder="Contoh: 085885051906" class="w-full px-3.5 py-2.5 text-xs sm:text-sm border border-borderline rounded-xl bg-canvas focus:bg-surface focus:outline-none focus:border-ink" />
+          <p class="text-[11px] text-muted mt-1">Sistem otomatis mengirim pengingat WhatsApp 1 hari sebelum masa peminjaman berakhir.</p>
+        </div>
+
+        <button type="submit" class="w-full bg-ink text-white text-sm font-medium py-2.5 rounded-xl hover:opacity-95 transition">
+          Konfirmasi Peminjaman
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // URL Firebase Realtime Database Anda (isi agar tersinkron online antar perangkat; jika kosong otomatis berjalan di penyimpanan lokal browser)
+    const FIREBASE_DB_URL = '';
+
+    // Data Awal Default (Buku contoh: Bulan, Bumi, Hujan, Filosofi Teras + Barang/Alat + Daftar NIM)
+    const INITIAL_STATE = {
+      admins: ['ADMIN01', '19900101'],
+      students: {
+        '240301001': { nim: '240301001', name: 'M. Khalil Ibrar', wa: '085885051906' },
+        '240301002': { nim: '240301002', name: 'Nihayatul Muna', wa: '085708858198' }
+      },
+      items: {
+        'book-bulan': {
+          id: 'book-bulan',
+          type: 'book',
+          name: 'Bulan',
+          meta: 'Tere Liye • Novel Fiksi',
+          stock: 3,
+          coverType: 'bulan',
+          imgUrl: ''
+        },
+        'book-bumi': {
+          id: 'book-bumi',
+          type: 'book',
+          name: 'Bumi',
+          meta: 'Tere Liye • Novel Fiksi',
+          stock: 2,
+          coverType: 'bumi',
+          imgUrl: ''
+        },
+        'book-hujan': {
+          id: 'book-hujan',
+          type: 'book',
+          name: 'Hujan',
+          meta: 'Tere Liye • Novel Fiksi',
+          stock: 4,
+          coverType: 'hujan',
+          imgUrl: ''
+        },
+        'book-filosofi': {
+          id: 'book-filosofi',
+          type: 'book',
+          name: 'Filosofi Teras',
+          meta: 'Henry Manampiring • Pengembangan Diri',
+          stock: 0,
+          coverType: 'filosofi',
+          imgUrl: ''
+        },
+        'gear-proyektor': {
+          id: 'gear-proyektor',
+          type: 'gear',
+          name: 'Proyektor LCD Epson EB-X500',
+          meta: 'Unit + Kabel HDMI & Power',
+          stock: 2,
+          coverType: 'gear',
+          imgUrl: ''
+        },
+        'gear-kamera': {
+          id: 'gear-kamera',
+          type: 'gear',
+          name: 'Kamera Mirrorless + Lensa Kit',
+          meta: 'Dokumentasi Kegiatan Kampus',
+          stock: 1,
+          coverType: 'gear',
+          imgUrl: ''
+        },
+        'gear-tripod': {
+          id: 'gear-tripod',
+          type: 'gear',
+          name: 'Tripod Takara & Mic Wireless',
+          meta: 'Paket Audio & Video',
+          stock: 0,
+          coverType: 'gear',
+          imgUrl: ''
+        }
+      },
+      loans: {},
+      helpComments: {}
+    };
+
+    let appState = structuredClone(INITIAL_STATE);
+    let currentUser = null; // { role: 'mahasiswa' | 'pengelola', nim: string, name: string }
+    let selectedBorrowItem = null;
+
+    // SVG Ilustrasi Sampul Buku (Bulan, Bumi, Hujan, Filosofi Teras) & Alat agar visual langsung tajam tanpa bergantung link eksternal
+    function getItemCoverHtml(item) {
+      if (item.imgUrl) {
+        return `<img src="${item.imgUrl}" alt="${item.name}" class="w-full h-44 object-cover" />`;
+      }
+      if (item.coverType === 'bulan') {
+        return `
+          <div class="w-full h-44 bg-[#0f3854] text-[#f3d48b] flex flex-col items-center justify-center p-4 text-center relative overflow-hidden">
+            <div class="w-20 h-20 rounded-full border-2 border-[#f3d48b]/70 flex items-center justify-center">
+              <span class="headline font-bold text-lg tracking-wide">BULAN</span>
+            </div>
+            <span class="text-[10px] tracking-widest uppercase mt-2.5 text-[#f3d48b]/90">Tere Liye</span>
+          </div>`;
+      }
+      if (item.coverType === 'bumi') {
+        return `
+          <div class="w-full h-44 bg-[#0f4a32] text-[#e7d49e] flex flex-col items-center justify-center p-4 text-center relative overflow-hidden">
+            <div class="w-20 h-20 rounded-full border-2 border-[#e7d49e]/70 flex items-center justify-center">
+              <span class="headline font-bold text-lg tracking-wide">BUMI</span>
+            </div>
+            <span class="text-[10px] tracking-widest uppercase mt-2.5 text-[#e7d49e]/90">Tere Liye</span>
+          </div>`;
+      }
+      if (item.coverType === 'hujan') {
+        return `
+          <div class="w-full h-44 bg-[#78bce0] text-[#0b3b59] flex flex-col items-center justify-center p-4 text-center relative overflow-hidden">
+            <svg class="w-9 h-9 mb-1 text-[#0d5c8a]" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2a9 9 0 00-9 9h8v7a2 2 0 01-4 0h-2a4 4 0 008 0v-7h8a9 9 0 00-9-9z"/>
+            </svg>
+            <span class="headline font-bold text-lg tracking-wide">HUJAN</span>
+            <span class="text-[10px] tracking-widest uppercase mt-1">Tere Liye</span>
+          </div>`;
+      }
+      if (item.coverType === 'filosofi') {
+        return `
+          <div class="w-full h-44 bg-[#ffffff] border-b border-borderline text-[#0b8a6a] flex flex-col items-center justify-center p-4 text-center">
+            <span class="text-[9px] text-muted uppercase tracking-wider mb-1">Henry Manampiring</span>
+            <div class="w-24 h-24 rounded-full bg-[#facc15]/85 flex flex-col items-center justify-center px-2">
+              <span class="headline font-bold text-xs leading-tight text-[#065f46]">FILOSOFI<br/>TERAS</span>
+            </div>
+          </div>`;
+      }
+      if (item.type === 'book') {
+        return `
+          <div class="w-full h-44 bg-canvas border-b border-borderline text-ink flex flex-col items-center justify-center p-4 text-center">
+            <svg class="w-9 h-9 text-muted mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <span class="headline font-bold text-sm line-clamp-2">${item.name}</span>
+          </div>`;
+      }
+      return `
+        <div class="w-full h-44 bg-canvas border-b border-borderline text-ink flex flex-col items-center justify-center p-4 text-center">
+          <svg class="w-9 h-9 text-muted mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+          <span class="headline font-bold text-sm line-clamp-2">${item.name}</span>
+        </div>`;
+    }
+
+    async function loadState() {
+      const localRaw = localStorage.getItem('sipinjam_state_v1');
+      if (localRaw) {
+        try {
+          const parsed = JSON.parse(localRaw);
+          appState = {
+            ...structuredClone(INITIAL_STATE),
+            ...parsed,
+            students: parsed.students || structuredClone(INITIAL_STATE.students),
+            items: parsed.items || structuredClone(INITIAL_STATE.items),
+            loans: parsed.loans || {},
+            helpComments: parsed.helpComments || {}
+          };
+        } catch (e) {}
+      }
+
+      if (FIREBASE_DB_URL) {
+        try {
+          const clean = FIREBASE_DB_URL.replace(/\/$/, '');
+          const res = await fetch(`${clean}/peminjaman_kampus.json`);
+          if (res.ok) {
+            const remote = await res.json();
+            if (remote && remote.items) {
+              appState = {
+                ...appState,
+                ...remote,
+                loans: remote.loans || {},
+                helpComments: remote.helpComments || {}
+              };
+              localStorage.setItem('sipinjam_state_v1', JSON.stringify(appState));
+            } else {
+              await saveState();
+            }
+          }
+        } catch (e) {}
+      }
+    }
+
+    async function saveState() {
+      localStorage.setItem('sipinjam_state_v1', JSON.stringify(appState));
+      if (FIREBASE_DB_URL) {
+        try {
+          const clean = FIREBASE_DB_URL.replace(/\/$/, '');
+          await fetch(`${clean}/peminjaman_kampus.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(appState)
+          });
+        } catch (e) {}
+      }
+    }
+
+    function selectLoginRole(role) {
+      const tabMhs = document.getElementById('roleTabMahasiswa');
+      const tabAdm = document.getElementById('roleTabPengelola');
+      const formMhs = document.getElementById('formLoginMahasiswa');
+      const formAdm = document.getElementById('formLoginPengelola');
+
+      document.getElementById('loginMhsError').classList.add('hidden');
+      document.getElementById('loginAdminError').classList.add('hidden');
+
+      if (role === 'mahasiswa') {
+        tabMhs.className = 'py-2.5 px-3 rounded-lg text-xs font-semibold bg-ink text-white transition';
+        tabAdm.className = 'py-2.5 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink transition';
+        formMhs.classList.remove('hidden');
+        formAdm.classList.add('hidden');
+      } else {
+        tabAdm.className = 'py-2.5 px-3 rounded-lg text-xs font-semibold bg-ink text-white transition';
+        tabMhs.className = 'py-2.5 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink transition';
+        formAdm.classList.remove('hidden');
+        formMhs.classList.add('hidden');
+      }
+    }
+
+    async function handleMahasiswaLogin(e) {
+      e.preventDefault();
+      await loadState();
+      const nim = document.getElementById('inputNimMahasiswa').value.trim();
+      const errBox = document.getElementById('loginMhsError');
+      const student = appState.students[nim];
+
+      if (!student) {
+        errBox.textContent = `NIM/NPM "${nim}" belum terdaftar. Hubungi pengelola untuk mendaftarkan NIM Anda.`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      currentUser = { role: 'mahasiswa', nim: student.nim, name: student.name, wa: student.wa };
+      sessionStorage.setItem('sipinjam_user', JSON.stringify(currentUser));
+      enterDashboard();
+    }
+
+    async function handlePengelolaLogin(e) {
+      e.preventDefault();
+      await loadState();
+      const idInput = document.getElementById('inputNimPengelola').value.trim().toUpperCase();
+      const errBox = document.getElementById('loginAdminError');
+      const validAdmins = (appState.admins || ['ADMIN01', '19900101']).map(a => String(a).toUpperCase());
+
+      if (!validAdmins.includes(idInput)) {
+        errBox.textContent = `NIM/ID Pengelola "${idInput}" tidak memiliki akses pengelola.`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      currentUser = { role: 'pengelola', nim: idInput, name: 'Pengelola Inventaris' };
+      sessionStorage.setItem('sipinjam_user', JSON.stringify(currentUser));
+      enterDashboard();
+    }
+
+    function enterDashboard() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      if (currentUser.role === 'mahasiswa') {
+        document.getElementById('studentApp').classList.remove('hidden');
+        document.getElementById('adminApp').classList.add('hidden');
+        document.getElementById('headerMhsLabel').textContent = `${currentUser.name} (${currentUser.nim})`;
+        document.getElementById('drawerMhsInfo').textContent = `${currentUser.name} • ${currentUser.nim}`;
+        switchStudentTab('buku');
+      } else {
+        document.getElementById('adminApp').classList.remove('hidden');
+        document.getElementById('studentApp').classList.add('hidden');
+        switchAdminTab('konfirmasi');
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      sessionStorage.removeItem('sipinjam_user');
+      document.getElementById('studentApp').classList.add('hidden');
+      document.getElementById('adminApp').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function toggleMhsDrawer(open) {
+      const drawer = document.getElementById('mhsDrawer');
+      const overlay = document.getElementById('mhsDrawerOverlay');
+      if (open) {
+        drawer.classList.remove('-translate-x-full');
+        overlay.classList.remove('hidden');
+      } else {
+        drawer.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function switchStudentTab(tab) {
+      ['buku', 'barang', 'profil', 'help'].forEach(t => {
+        document.getElementById(`tabMhs-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.mhs-nav-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.classList.add('bg-canvas', 'font-bold');
+        } else {
+          btn.classList.remove('bg-canvas', 'font-bold');
+        }
+      });
+
+      if (tab === 'buku') renderCatalog('book');
+      if (tab === 'barang') renderCatalog('gear');
+      if (tab === 'profil') renderStudentProfile();
+      if (tab === 'help') renderStudentHelp();
+    }
+
+    function renderCatalog(type) {
+      const items = Object.values(appState.items || {}).filter(i => i.type === type);
+      const gridId = type === 'book' ? 'booksGrid' : 'gearsGrid';
+      const badgeId = type === 'book' ? 'bookSummaryBadge' : 'gearSummaryBadge';
+      const grid = document.getElementById(gridId);
+
+      const availableTypes = items.filter(i => Number(i.stock) > 0).length;
+      const totalUnits = items.reduce((acc, i) => acc + Math.max(0, Number(i.stock || 0)), 0);
+      document.getElementById(badgeId).textContent = `${availableTypes} jenis tersedia • Total ${totalUnits} unit siap pinjam`;
+
+      grid.innerHTML = items.map(item => {
+        const stock = Number(item.stock || 0);
+        const isAvailable = stock > 0;
+        return `
+          <div onclick="${isAvailable ? `openBorrowModal('${item.id}')` : ''}" class="bg-surface border border-borderline rounded-2xl overflow-hidden flex flex-col justify-between transition ${isAvailable ? 'cursor-pointer hover:border-ink' : 'opacity-75 cursor-not-allowed'}">
+            <div>
+              ${getItemCoverHtml(item)}
+              <div class="p-4">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${isAvailable ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}">
+                    ${isAvailable ? `Tersedia (${stock})` : 'Tidak Tersedia (0)'}
+                  </span>
+                </div>
+                <h3 class="headline font-bold text-base text-ink leading-snug">${item.name}</h3>
+                <p class="text-xs text-muted mt-1">${item.meta}</p>
+              </div>
+            </div>
+            <div class="px-4 pb-4">
+              <button type="button" ${isAvailable ? '' : 'disabled'} class="w-full py-2 px-3 rounded-xl text-xs font-medium ${isAvailable ? 'bg-ink text-white' : 'bg-canvas border border-borderline text-muted'}">
+                ${isAvailable ? 'Pinjam Sekarang' : 'Stok Kosong'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getDueDateString(days) {
+      const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
+      const due = new Date(now.getTime() + Number(days) * 24 * 60 * 60 * 1000);
+      return due.toISOString().slice(0, 10);
+    }
+
+    function updateDuePreview() {
+      const days = document.getElementById('borrowDays').value;
+      const dueStr = getDueDateString(days);
+      document.getElementById('duePreviewText').textContent = `Batas pengembalian: ${dueStr} (Pengingat WA dikirim H-1 sebelum tanggal tersebut)`;
+    }
+
+    function openBorrowModal(itemId) {
+      const item = appState.items[itemId];
+      if (!item || Number(item.stock) <= 0) return;
+
+      selectedBorrowItem = item;
+      const std = appState.students[currentUser.nim] || currentUser;
+
+      document.getElementById('modalItemBadge').textContent = item.type === 'book' ? 'Peminjaman Buku' : 'Peminjaman Barang / Alat';
+      document.getElementById('modalItemTitle').textContent = item.name;
+      document.getElementById('modalItemMeta').textContent = `${item.meta} • Tersedia: ${item.stock} unit`;
+      document.getElementById('modalBorrowerName').textContent = std.name;
+      document.getElementById('modalBorrowerNim').textContent = std.nim;
+      document.getElementById('borrowWaInput').value = std.wa || '';
+      document.getElementById('borrowDays').value = '3';
+      updateDuePreview();
+
+      const modal = document.getElementById('borrowModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBorrowModal() {
+      selectedBorrowItem = null;
+      const modal = document.getElementById('borrowModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function submitBorrowForm(e) {
+      e.preventDefault();
+      if (!selectedBorrowItem) return;
+
+      const days = Number(document.getElementById('borrowDays').value) || 3;
+      const waNumber = document.getElementById('borrowWaInput').value.trim();
+      const todayStr = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const dueStr = getDueDateString(days);
+
+      // Kurangi stok item
+      appState.items[selectedBorrowItem.id].stock = Math.max(0, Number(appState.items[selectedBorrowItem.id].stock) - 1);
+
+      // Simpan nomor WA terbaru mahasiswa
+      if (appState.students[currentUser.nim]) {
+        appState.students[currentUser.nim].wa = waNumber;
+      }
+
+      const loanId = 'LOAN-' + Date.now();
+      appState.loans[loanId] = {
+        id: loanId,
+        nim: currentUser.nim,
+        studentName: currentUser.name,
+        waNumber,
+        itemId: selectedBorrowItem.id,
+        itemType: selectedBorrowItem.type,
+        itemName: selectedBorrowItem.name,
+        durationDays: days,
+        borrowDate: todayStr,
+        dueDate: dueStr,
+        status: 'Dipinjam',
+        reminderSent: false
+      };
+
+      await saveState();
+      const borrowedType = selectedBorrowItem.type;
+      closeBorrowModal();
+      renderCatalog(borrowedType);
+      alert(`Peminjaman "${appState.loans[loanId].itemName}" berhasil dicatat! Pengingat WA otomatis akan dikirim H-1 sebelum ${dueStr}.`);
+    }
+
+    function renderStudentProfile() {
+      const std = appState.students[currentUser.nim] || currentUser;
+      document.getElementById('profName').textContent = std.name;
+      document.getElementById('profNim').textContent = std.nim;
+      document.getElementById('profWa').textContent = std.wa || '-';
+
+      const myLoans = Object.values(appState.loans || {})
+        .filter(l => l.nim === currentUser.nim)
+        .reverse();
+
+      const container = document.getElementById('studentLoansList');
+      if (myLoans.length === 0) {
+        container.innerHTML = `<div class="bg-surface border border-borderline rounded-2xl p-6 text-xs text-muted">Belum ada buku atau barang yang Anda pinjam.</div>`;
+        return;
+      }
+
+      container.innerHTML = myLoans.map(loan => {
+        const isActive = loan.status === 'Dipinjam';
+        const isPendingConfirm = loan.status === 'Menunggu Konfirmasi Pengembalian';
+
+        let actionHtml = '';
+        if (isActive) {
+          actionHtml = `
+            <button onclick="requestReturn('${loan.id}')" class="px-4 py-2 rounded-xl bg-ink text-white text-xs font-medium hover:opacity-95">
+              Ajukan Pengembalian
+            </button>`;
+        } else if (isPendingConfirm) {
+          actionHtml = `
+            <span class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-medium">
+              Menunggu Konfirmasi Pengelola
+            </span>`;
+        } else {
+          actionHtml = `
+            <span class="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-medium">
+              Dikembalikan (Terkonfirmasi)
+            </span>`;
+        }
+
+        return `
+          <div class="bg-surface border border-borderline rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-canvas border border-borderline text-ink">
+                  ${loan.itemType === 'book' ? 'Buku' : 'Barang/Alat'}
+                </span>
+                <span class="text-xs text-muted">Pinjam: ${loan.borrowDate} &bull; Jatuh Tempo: <strong class="text-ink">${loan.dueDate}</strong> (${loan.durationDays} hari)</span>
+              </div>
+              <div class="headline font-bold text-base text-ink">${loan.itemName}</div>
+              <div class="text-xs text-muted">No. WA Pengingat H-1: ${loan.waNumber}</div>
+            </div>
+            <div class="shrink-0">${actionHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function requestReturn(loanId) {
+      const loan = appState.loans[loanId];
+      if (!loan || loan.status !== 'Dipinjam') return;
+      loan.status = 'Menunggu Konfirmasi Pengembalian';
+      loan.returnRequestedAt = new Date().toISOString();
+      await saveState();
+      renderStudentProfile();
+      alert('Pengajuan pengembalian berhasil dikirim. Silakan serahkan fisik buku/barang ke pengelola untuk dikonfirmasi.');
+    }
+
+    async function submitHelpComment(e) {
+      e.preventDefault();
+      const category = document.getElementById('helpCategory').value;
+      const message = document.getElementById('helpMessage').value.trim();
+      if (!message) return;
+
+      const id = 'HELP-' + Date.now();
+      appState.helpComments[id] = {
+        id,
+        nim: currentUser.nim,
+        studentName: currentUser.name,
+        category,
+        message,
+        createdAt: new Date().toLocaleString('id-ID'),
+        reply: ''
+      };
+
+      document.getElementById('helpMessage').value = '';
+      await saveState();
+      renderStudentHelp();
+    }
+
+    function renderStudentHelp() {
+      const list = Object.values(appState.helpComments || {})
+        .filter(h => h.nim === currentUser.nim)
+        .reverse();
+      const box = document.getElementById('studentHelpList');
+
+      if (list.length === 0) {
+        box.innerHTML = `<div class="bg-surface border border-borderline rounded-2xl p-5 text-xs text-muted">Belum ada pesan atau komentar yang dikirim.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(h => `
+        <div class="bg-surface border border-borderline rounded-2xl p-4 space-y-2 text-xs">
+          <div class="flex items-center justify-between text-muted">
+            <span class="font-semibold text-ink">${h.category}</span>
+            <span>${h.createdAt}</span>
+          </div>
+          <p class="text-ink leading-relaxed">${h.message}</p>
+          ${h.reply ? `<div class="p-3 rounded-xl bg-canvas border border-borderline text-muted"><strong class="text-ink">Balasan Pengelola:</strong> ${h.reply}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    // ==================== FUNGSI PANEL PENGELOLA ====================
+    function switchAdminTab(tab) {
+      ['konfirmasi', 'inventaris', 'mahasiswa', 'pesan'].forEach(t => {
+        document.getElementById(`tabAdm-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.adm-tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.className = 'adm-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-ink text-white';
+        } else {
+          btn.className = 'adm-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-surface border border-borderline text-muted';
+        }
+      });
+
+      if (tab === 'konfirmasi') renderAdminLoans();
+      if (tab === 'inventaris') renderAdminInventory();
+      if (tab === 'mahasiswa') renderAdminStudents();
+      if (tab === 'pesan') renderAdminHelp();
+    }
+
+    function showAdminAlert(text) {
+      const el = document.getElementById('adminBannerAlert');
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+
+    function renderAdminLoans() {
+      const loans = Object.values(appState.loans || {}).reverse();
+      const box = document.getElementById('adminLoansList');
+
+      if (loans.length === 0) {
+        box.innerHTML = `<div class="bg-surface border border-borderline rounded-2xl p-6 text-xs text-muted">Belum ada data peminjaman masuk.</div>`;
+        return;
+      }
+
+      box.innerHTML = loans.map(loan => {
+        const isPending = loan.status === 'Menunggu Konfirmasi Pengembalian';
+        const isBorrowed = loan.status === 'Dipinjam';
+
+        return `
+          <div class="bg-surface border ${isPending ? 'border-amber-400' : 'border-borderline'} rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1 text-xs">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-ink text-sm">${loan.itemName}</span>
+                <span class="px-2 py-0.5 rounded bg-canvas border border-borderline text-ink">${loan.itemType === 'book' ? 'Buku' : 'Barang'}</span>
+                <span class="px-2.5 py-0.5 rounded-full font-medium ${isPending ? 'bg-amber-50 text-amber-800 border border-amber-200' : isBorrowed ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
+                  ${loan.status}
+                </span>
+              </div>
+              <div class="text-muted">
+                Peminjam: <strong class="text-ink">${loan.studentName}</strong> (NIM: ${loan.nim}) &bull; WA: <strong class="text-ink">${loan.waNumber}</strong>
+              </div>
+              <div class="text-muted">
+                Tanggal Pinjam: ${loan.borrowDate} &bull; Batas Kembali: <strong class="text-ink">${loan.dueDate}</strong> (${loan.durationDays} hari)
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 shrink-0 text-xs">
+              ${(isPending || isBorrowed) ? `
+                <button onclick="adminSendWaTest('${loan.id}')" class="px-3.5 py-2 rounded-xl border border-borderline bg-surface hover:bg-canvas text-ink font-medium">
+                  Kirim Pengingat WA Sekarang
+                </button>
+                <button onclick="adminConfirmReturn('${loan.id}')" class="px-4 py-2 rounded-xl bg-ink text-white font-medium">
+                  Konfirmasi Pengembalian
+                </button>
+              ` : `<span class="text-muted py-2">Selesai &amp; stok telah kembali</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function adminConfirmReturn(loanId) {
+      const loan = appState.loans[loanId];
+      if (!loan || loan.status === 'Dikembalikan') return;
+
+      loan.status = 'Dikembalikan';
+      loan.confirmedAt = new Date().toISOString();
+
+      if (appState.items[loan.itemId]) {
+        appState.items[loan.itemId].stock = Number(appState.items[loan.itemId].stock || 0) + 1;
+      }
+
+      await saveState();
+      renderAdminLoans();
+      showAdminAlert(`Pengembalian "${loan.itemName}" oleh ${loan.studentName} berhasil dikonfirmasi. Stok otomatis bertambah +1.`);
+    }
+
+    async function adminSendWaTest(loanId) {
+      const loan = appState.loans[loanId];
+      if (!loan) return;
+      showAdminAlert(`Mengirim pengingat WhatsApp ke ${loan.waNumber}...`);
+      try {
+        const res = await fetch('/api/admin/send-wa-test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(loan)
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          showAdminAlert(`Berhasil! Pesan pengingat WhatsApp terkirim ke ${loan.waNumber} via ${data.provider}.`);
+        } else {
+          showAdminAlert(`Info Pengingat WA (${loan.waNumber}): ${data.detail || data.error || 'Pasang FONNTE_TOKEN/WABLAS_TOKEN di Vercel untuk pengiriman otomatis.'}`);
+        }
+      } catch (e) {
+        showAdminAlert(`Simulasi pesan pengingat untuk ${loan.studentName} (${loan.waNumber}): "Halo ${loan.studentName}, besok (${loan.dueDate}) batas pengembalian ${loan.itemName}."`);
+      }
+    }
+
+    async function triggerManualH1Check() {
+      showAdminAlert('Menjalankan pengecekan jadwal pengingat H-1...');
+      try {
+        const res = await fetch('/api/cron/reminder-h1');
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          showAdminAlert(`Cek H-1 selesai (Target jatuh tempo besok: ${data.targetDueDateH1}). Terkirim: ${data.triggeredCount} pengingat.`);
+        } else {
+          showAdminAlert(data.error || 'Pastikan FIREBASE_DATABASE_URL & FONNTE_TOKEN sudah terpasang di Vercel.');
+        }
+      } catch (e) {
+        showAdminAlert('Endpoint Cron H-1 siap dijalankan otomatis setiap hari di Vercel (/api/cron/reminder-h1).');
+      }
+    }
+
+    async function adminAddItem(e) {
+      e.preventDefault();
+      const type = document.getElementById('newItemType').value;
+      const name = document.getElementById('newItemName').value.trim();
+      const meta = document.getElementById('newItemMeta').value.trim();
+      const stock = Math.max(0, Number(document.getElementById('newItemStock').value) || 0);
+      const imgUrl = document.getElementById('newItemImg').value.trim();
+
+      const id = `${type}-${Date.now()}`;
+      appState.items[id] = {
+        id,
+        type,
+        name,
+        meta,
+        stock,
+        coverType: type,
+        imgUrl
+      };
+
+      e.target.reset();
+      document.getElementById('newItemStock').value = '3';
+      await saveState();
+      renderAdminInventory();
+      showAdminAlert(`"${name}" berhasil ditambahkan ke katalog.`);
+    }
+
+    function renderAdminInventory() {
+      const items = Object.values(appState.items || {});
+      const box = document.getElementById('adminInventoryList');
+
+      box.innerHTML = items.map(item => `
+        <div class="bg-surface border border-borderline rounded-2xl p-4 flex items-center justify-between gap-3 text-xs">
+          <div>
+            <span class="text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-canvas border border-borderline text-ink">
+              ${item.type === 'book' ? 'Buku' : 'Barang/Alat'}
+            </span>
+            <div class="headline font-bold text-sm text-ink mt-1">${item.name}</div>
+            <div class="text-muted">${item.meta}</div>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="adminChangeStock('${item.id}', -1)" class="w-7 h-7 rounded-lg border border-borderline bg-canvas font-bold text-ink">-</button>
+            <span class="w-8 text-center font-bold text-ink">${item.stock}</span>
+            <button onclick="adminChangeStock('${item.id}', 1)" class="w-7 h-7 rounded-lg border border-borderline bg-canvas font-bold text-ink">+</button>
+            <button onclick="adminDeleteItem('${item.id}')" class="ml-2 px-2.5 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 font-medium">
+              Hapus
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function adminChangeStock(itemId, delta) {
+      if (!appState.items[itemId]) return;
+      appState.items[itemId].stock = Math.max(0, Number(appState.items[itemId].stock || 0) + delta);
+      await saveState();
+      renderAdminInventory();
+    }
+
+    async function adminDeleteItem(itemId) {
+      const name = appState.items[itemId]?.name || 'Item';
+      delete appState.items[itemId];
+      await saveState();
+      renderAdminInventory();
+      showAdminAlert(`"${name}" telah dihapus dari katalog.`);
+    }
+
+    async function adminAddStudent(e) {
+      e.preventDefault();
+      const nim = document.getElementById('newStdNim').value.trim();
+      const name = document.getElementById('newStdName').value.trim();
+      const wa = document.getElementById('newStdWa').value.trim();
+      if (!nim || !name) return;
+
+      appState.students[nim] = { nim, name, wa };
+      e.target.reset();
+      await saveState();
+      renderAdminStudents();
+      showAdminAlert(`Mahasiswa ${name} (NIM: ${nim}) ditambahkan dan kini bisa login.`);
+    }
+
+    function renderAdminStudents() {
+      const students = Object.values(appState.students || {});
+      const tbody = document.getElementById('adminStudentsTable');
+
+      tbody.innerHTML = students.map(s => `
+        <tr>
+          <td class="p-3.5 font-semibold text-ink">${s.nim}</td>
+          <td class="p-3.5 text-ink">${s.name}</td>
+          <td class="p-3.5">${s.wa || '-'}</td>
+          <td class="p-3.5 text-right">
+            <button onclick="adminDeleteStudent('${s.nim}')" class="px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 text-red-700 font-medium">
+              Hapus Akses
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function adminDeleteStudent(nim) {
+      const name = appState.students[nim]?.name || nim;
+      delete appState.students[nim];
+      await saveState();
+      renderAdminStudents();
+      showAdminAlert(`Akses login mahasiswa ${name} (${nim}) telah dihapus.`);
+    }
+
+    function renderAdminHelp() {
+      const list = Object.values(appState.helpComments || {}).reverse();
+      const box = document.getElementById('adminHelpList');
+
+      if (list.length === 0) {
+        box.innerHTML = `<div class="bg-surface border border-borderline rounded-2xl p-6 text-xs text-muted">Belum ada Help &amp; Comment dari mahasiswa.</div>`;
+        return;
+      }
+
+      box.innerHTML = list.map(h => `
+        <div class="bg-surface border border-borderline rounded-2xl p-4 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-muted">
+            <span><strong class="text-ink">${h.studentName}</strong> (${h.nim}) &bull; ${h.category}</span>
+            <span>${h.createdAt}</span>
+          </div>
+          <p class="text-ink">${h.message}</p>
+          <div class="flex gap-2 pt-1">
+            <input id="replyInput-${h.id}" type="text" value="${h.reply || ''}" placeholder="Tulis balasan pengelola..." class="flex-1 px-3 py-1.5 border border-borderline rounded-xl bg-canvas" />
+            <button onclick="adminReplyHelp('${h.id}')" class="px-3.5 py-1.5 rounded-xl bg-ink text-white font-medium">Simpan Balasan</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function adminReplyHelp(id) {
+      if (!appState.helpComments[id]) return;
+      appState.helpComments[id].reply = document.getElementById(`replyInput-${id}`).value.trim();
+      await saveState();
+      renderAdminHelp();
+      showAdminAlert('Balasan Help & Comment tersimpan.');
+    }
+
+    // Inisialisasi Aplikasi
+    (async function init() {
+      await loadState();
+      const savedUser = sessionStorage.getItem('sipinjam_user');
+      if (savedUser) {
+        try {
+          currentUser = JSON.parse(savedUser);
+          enterDashboard();
+        } catch (e) {}
+      }
+    })();
+  </script>
+</body>
+</html>
