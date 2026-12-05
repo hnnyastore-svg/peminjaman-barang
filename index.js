@@ -4,174 +4,91 @@ const app = express();
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-function getDbUrl() {
-  const url = process.env.FIREBASE_DATABASE_URL || '';
-  return url ? url.replace(/\/$/, '') : '';
-}
+async function sendWhatsAppMessage(phone, message) {
+  const cleanPhone = String(phone || '').replace(/[^0-9]/g, '').replace(/^0/, '62');
+  if (!cleanPhone) return { ok: false, error: 'Nomor WA kosong' };
 
-async function fbGet(path) {
-  const dbUrl = getDbUrl();
-  if (!dbUrl) return null;
-  const res = await fetch(`${dbUrl}/peminjaman_kampus/${path}.json`);
-  return res.ok ? await res.json() : null;
-}
-
-async function fbPut(path, data) {
-  const dbUrl = getDbUrl();
-  if (!dbUrl) return false;
-  const res = await fetch(`${dbUrl}/peminjaman_kampus/${path}.json`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
-  });
-  return res.ok;
-}
-
-async function fbPatch(path, data) {
-  const dbUrl = getDbUrl();
-  if (!dbUrl) return false;
-  const res = await fetch(`${dbUrl}/peminjaman_kampus/${path}.json`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
-  });
-  return res.ok;
-}
-
-function normalizePhone(raw) {
-  let digits = String(raw || '').replace(/\D/g, '');
-  if (digits.startsWith('0')) digits = '62' + digits.slice(1);
-  if (digits.startsWith('8')) digits = '62' + digits;
-  return digits;
-}
-
-async function sendWhatsAppMessage(targetPhone, message) {
-  const phone = normalizePhone(targetPhone);
-  const fonnteToken = process.env.FONNTE_TOKEN;
-  const wablasToken = process.env.WABLAS_TOKEN;
-  const wablasDomain = process.env.WABLAS_DOMAIN || 'https://pati.wablas.com';
-
-  if (fonnteToken) {
-    try {
-      const res = await fetch('https://api.fonnte.com/send', {
-        method: 'POST',
-        headers: {
-          Authorization: fonnteToken,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          target: phone,
-          message,
-          countryCode: '62'
-        })
-      });
-      const data = await res.json();
-      return { ok: Boolean(data?.status), provider: 'fonnte', detail: data };
-    } catch (e) {
-      return { ok: false, provider: 'fonnte', detail: e.message };
-    }
+  // Opsi 1: Fonnte
+  if (process.env.FONNTE_TOKEN) {
+    const res = await fetch('https://api.fonnte.com/send', {
+      method: 'POST',
+      headers: {
+        Authorization: process.env.FONNTE_TOKEN,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ target: cleanPhone, message })
+    });
+    return { ok: res.ok, provider: 'fonnte' };
   }
 
-  if (wablasToken) {
-    try {
-      const res = await fetch(`${wablasDomain}/api/send-message`, {
-        method: 'POST',
-        headers: {
-          Authorization: wablasToken,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ phone, message })
-      });
-      const data = await res.json();
-      return { ok: Boolean(data?.status), provider: 'wablas', detail: data };
-    } catch (e) {
-      return { ok: false, provider: 'wablas', detail: e.message };
-    }
+  // Opsi 2: Wablas
+  if (process.env.WABLAS_TOKEN && process.env.WABLAS_DOMAIN) {
+    const domain = process.env.WABLAS_DOMAIN.replace(/\/$/, '');
+    const res = await fetch(`${domain}/api/send-message`, {
+      method: 'POST',
+      headers: {
+        Authorization: process.env.WABLAS_TOKEN,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ phone: cleanPhone, message })
+    });
+    return { ok: res.ok, provider: 'wablas' };
   }
 
-  return {
-    ok: false,
-    provider: 'none',
-    detail: 'FONNTE_TOKEN atau WABLAS_TOKEN belum dipasang di Vercel.'
-  };
+  return { ok: false, error: 'Token WA Gateway belum diatur di Vercel' };
 }
 
-// Endpoint Pengingat Otomatis H-1 (Dipanggil Vercel Cron atau Tombol Uji Pengelola)
-app.all('/api/cron/reminder-h1', async (req, res) => {
+// Endpoint manual untuk tes kirim WA pengingat dari panel pengelola
+app.post('/api/wa/remind', async (req, res) => {
+  const { phone, studentName, nim, itemTitle, itemType, dueDate } = req.body || {};
+  const msg = `Halo ${studentName} (NPM ${nim}), pengingat H-1 dari *DIGITAL EQUIPMENT BORROWING — Laboratorium Tata Busana*: peminjaman ${itemType} "${itemTitle}" akan berakhir besok (${dueDate}). Mohon dikembalikan ke laboratorium tepat waktu ya.`;
+  const result = await sendWhatsAppMessage(phone, msg);
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+// Cron Otomatis H-1 (Berjalan setiap hari pukul 08.00 WIB / 01.00 UTC)
+app.get('/api/cron/reminder-h1', async (req, res) => {
   try {
-    const dbUrl = getDbUrl();
+    const dbUrl = process.env.FIREBASE_DATABASE_URL;
     if (!dbUrl) {
-      return res.status(400).json({
-        ok: false,
-        error: 'FIREBASE_DATABASE_URL belum diatur di Environment Variables Vercel.'
-      });
+      return res.status(200).json({ status: 'skipped', reason: 'FIREBASE_DATABASE_URL belum diatur' });
     }
 
-    const loansObj = (await fbGet('loans')) || {};
-    const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
-    const tomorrowWib = new Date(nowWib.getTime() + 24 * 60 * 60 * 1000);
-    const tomorrowStr = tomorrowWib.toISOString().slice(0, 10);
+    const cleanUrl = dbUrl.replace(/\/$/, '');
+    const fbRes = await fetch(`${cleanUrl}/peminjaman_busana/loans.json`);
+    const loans = fbRes.ok ? await fbRes.json() : null;
 
-    const results = [];
-    for (const [loanId, loan] of Object.entries(loansObj)) {
-      if (!loan) continue;
-      const isDueTomorrow = loan.dueDate === tomorrowStr;
-      const isActiveStatus = loan.status === 'Dipinjam' || loan.status === 'Menunggu Konfirmasi Pengembalian';
+    if (!loans || !Array.isArray(loans)) {
+      return res.status(200).json({ status: 'ok', sent: 0 });
+    }
 
-      if (isDueTomorrow && isActiveStatus && !loan.reminderSent) {
-        const msg =
-          `Halo *${loan.studentName}* (NIM: ${loan.nim}),\n\n` +
-          `Ini adalah pengingat otomatis H-1 untuk peminjaman ${loan.itemType === 'book' ? 'Buku' : 'Alat/Barang'}:\n` +
-          `• Item: *${loan.itemName}*\n` +
-          `• Tanggal Jatuh Tempo: *${loan.dueDate}* (Besok)\n\n` +
-          `Mohon segera dikembalikan tepat waktu dan klik tombol *Ajukan Pengembalian* di halaman Profil website agar dikonfirmasi pengelola. Terima kasih!`;
+    const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    let sentCount = 0;
 
-        const sendRes = await sendWhatsAppMessage(loan.waNumber, msg);
-        if (sendRes.ok) {
-          await fbPatch(`loans/${loanId}`, {
-            reminderSent: true,
-            reminderSentAt: new Date().toISOString()
-          });
+    for (let i = 0; i < loans.length; i++) {
+      const loan = loans[i];
+      if (loan && loan.status === 'Dipinjam' && loan.dueDate === tomorrow && !loan.h1Sent) {
+        const msg = `Halo ${loan.studentName} (NPM ${loan.nim}), pengingat otomatis H-1 dari *DIGITAL EQUIPMENT BORROWING — Laboratorium Tata Busana*: peminjaman ${loan.itemType} "${loan.itemTitle}" jatuh tempo besok (${loan.dueDate}). Mohon dikembalikan ke laboratorium tepat waktu ya.`;
+        const sent = await sendWhatsAppMessage(loan.wa, msg);
+        if (sent.ok) {
+          loans[i].h1Sent = true;
+          sentCount++;
         }
-        results.push({
-          loanId,
-          studentName: loan.studentName,
-          waNumber: loan.waNumber,
-          itemName: loan.itemName,
-          sent: sendRes.ok,
-          provider: sendRes.provider,
-          detail: sendRes.detail
-        });
       }
     }
 
-    return res.json({
-      ok: true,
-      targetDueDateH1: tomorrowStr,
-      checkedCount: Object.keys(loansObj).length,
-      triggeredCount: results.length,
-      results
-    });
+    if (sentCount > 0) {
+      await fetch(`${cleanUrl}/peminjaman_busana/loans.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(loans)
+      });
+    }
+
+    return res.status(200).json({ status: 'ok', sent: sentCount });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err.message });
+    return res.status(500).json({ error: 'Cron reminder error' });
   }
-});
-
-// Endpoint Kirim WA Pengingat Manual (Untuk Uji Coba Pengelola)
-app.post('/api/admin/send-wa-test', async (req, res) => {
-  const { waNumber, studentName, nim, itemName, dueDate } = req.body || {};
-  if (!waNumber || !itemName) {
-    return res.status(400).json({ ok: false, error: 'Nomor WA dan nama item wajib diisi.' });
-  }
-  const msg =
-    `Halo *${studentName || 'Mahasiswa'}* (NIM: ${nim || '-'}),\n\n` +
-    `Pengingat H-1 Peminjaman:\n` +
-    `• Item: *${itemName}*\n` +
-    `• Batas Kembali: *${dueDate || 'Besok'}*\n\n` +
-    `Silakan lakukan pengembalian dan ajukan konfirmasi pengembalian di menu Profil website.`;
-
-  const sendRes = await sendWhatsAppMessage(waNumber, msg);
-  return res.status(sendRes.ok ? 200 : 400).json(sendRes);
 });
 
 const PORT = process.env.PORT || 3000;
