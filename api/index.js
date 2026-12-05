@@ -57,8 +57,9 @@ app.get('/api/cron/reminder-h1', async (req, res) => {
     }
 
     const cleanUrl = dbUrl.replace(/\/$/, '');
-    const fbRes = await fetch(`${cleanUrl}/peminjaman_busana/loans.json`);
-    const loans = fbRes.ok ? await fbRes.json() : null;
+    const fbRes = await fetch(`${cleanUrl}/peminjaman_busana.json`);
+    const dbData = fbRes.ok ? await fbRes.json() : null;
+    const loans = Array.isArray(dbData?.loans) ? dbData.loans : (Array.isArray(dbData) ? dbData : null);
 
     if (!loans || !Array.isArray(loans)) {
       return res.status(200).json({ status: 'ok', sent: 0 });
@@ -70,7 +71,7 @@ app.get('/api/cron/reminder-h1', async (req, res) => {
     for (let i = 0; i < loans.length; i++) {
       const loan = loans[i];
       if (loan && loan.status === 'Dipinjam' && loan.dueDate === tomorrow && !loan.h1Sent) {
-        const msg = `Halo ${loan.studentName} (NPM ${loan.nim}), pengingat otomatis H-1 dari *DIGITAL EQUIPMENT BORROWING — Laboratorium Tata Busana*: peminjaman ${loan.itemType} "${loan.itemTitle}" jatuh tempo besok (${loan.dueDate}). Mohon dikembalikan ke laboratorium tepat waktu ya.`;
+        const msg = `Halo ${loan.studentName} (NPM ${loan.nim}), pengingat otomatis H-1 dari *DIGITAL EQUIPMENT BORROWING — Laboratorium Tata Busana*: peminjaman ${loan.itemKind || loan.itemType || 'item'} "${loan.itemTitle}" jatuh tempo besok (${loan.dueDate}). Mohon dikembalikan ke laboratorium tepat waktu ya.`;
         const sent = await sendWhatsAppMessage(loan.wa, msg);
         if (sent.ok) {
           loans[i].h1Sent = true;
