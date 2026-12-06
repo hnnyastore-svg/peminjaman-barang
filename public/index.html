@@ -496,10 +496,9 @@
 
     const DEFAULT_STATE = {
       admins: [
-        admins: [
-    { id: '19900101', name: 'Koordinator Lab Tata Busana', password: 'busana2026' },
-    { id: 'ADMIN01', name: 'Laboran Tata Busana', password: 'admin123' },
-    { id: '250610401100071', name: 'Hilwa Salsabila', password: 'hilwa2506' }
+        { id: '19900101', name: 'Koordinator Lab Tata Busana', password: 'busana2026' },
+        { id: 'ADMIN01', name: 'Laboran Tata Busana', password: 'admin123' },
+        { id: '250610401100071', name: 'Hilwa Salsabila', password: 'hilwa2506' }
       ],
       students: [
         { nim: '240301001', name: 'M. Khalil Ibrar', prodi: 'Tata Busana', wa: '085885051906', photo: '' },
@@ -607,11 +606,21 @@
     let currentMhsSection = 'katalog';
     let currentAdmSection = 'pengembalian';
 
+    function mergeDefaultAdmins(adminList) {
+      const merged = Array.isArray(adminList) ? [...adminList] : [];
+      for (const defAdm of DEFAULT_STATE.admins) {
+        if (!merged.some(a => String(a.id).trim() === String(defAdm.id).trim())) {
+          merged.push({ ...defAdm });
+        }
+      }
+      return merged;
+    }
+
     function hydrateStateObject(parsed) {
       return {
         ...structuredClone(DEFAULT_STATE),
         ...parsed,
-        admins: Array.isArray(parsed?.admins) && parsed.admins.length ? parsed.admins : structuredClone(DEFAULT_STATE.admins),
+        admins: mergeDefaultAdmins(parsed?.admins),
         students: Array.isArray(parsed?.students) ? parsed.students : structuredClone(DEFAULT_STATE.students),
         items: Array.isArray(parsed?.items) ? parsed.items : structuredClone(DEFAULT_STATE.items),
         loans: Array.isArray(parsed?.loans) ? parsed.loans : [],
@@ -691,23 +700,26 @@
     }
 
     function switchLoginRole(role) {
-  const btnMhs = document.getElementById('btnTabMahasiswa');
-  const btnAdm = document.getElementById('btnTabPengelola');
-  const formMhs = document.getElementById('formLoginMahasiswa');
-  const formAdm = document.getElementById('formLoginPengelola');
+      const btnMhs = document.getElementById('btnTabMahasiswa');
+      const btnAdm = document.getElementById('btnTabPengelola');
+      const formMhs = document.getElementById('formLoginMahasiswa');
+      const formAdm = document.getElementById('formLoginPengelola');
 
-  if (role === 'mahasiswa') {
-    btnMhs.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold bg-roseDeep text-white transition';
-    btnAdm.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-900/75 hover:text-roseDeep transition';
-    formMhs.classList.remove('hidden');
-    formAdm.classList.add('hidden');
-  } else {
-    btnAdm.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold bg-roseDeep text-white transition';
-    btnMhs.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-900/75 hover:text-roseDeep transition';
-    formAdm.classList.remove('hidden');
-    formMhs.classList.add('hidden');
-  }
-}
+      document.getElementById('errLoginMhs').classList.add('hidden');
+      document.getElementById('errLoginAdmin').classList.add('hidden');
+
+      if (role === 'mahasiswa') {
+        btnMhs.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold bg-roseDeep text-white transition';
+        btnAdm.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-900/75 hover:text-roseDeep transition';
+        formMhs.classList.remove('hidden');
+        formAdm.classList.add('hidden');
+      } else {
+        btnAdm.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold bg-roseDeep text-white transition';
+        btnMhs.className = 'py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-900/75 hover:text-roseDeep transition';
+        formAdm.classList.remove('hidden');
+        formMhs.classList.add('hidden');
+      }
+    }
 
     async function handleMahasiswaLogin(e) {
       e.preventDefault();
